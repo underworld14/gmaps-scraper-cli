@@ -3,7 +3,6 @@
 Interactive Google Maps Business Scraper CLI
 """
 
-import json
 import os
 import re
 import sys
@@ -33,7 +32,21 @@ from .presets import (
 )
 
 console = Console()
-DEFAULT_DB_PATH = "gmaps_businesses.db"
+DEFAULT_DB_PATH = str(Database.default_db_path())
+
+
+def _configure_frozen_playwright_path() -> None:
+    """Point Playwright to bundled browsers when running from a frozen binary."""
+    if not getattr(sys, "frozen", False):
+        return
+
+    if os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
+        return
+
+    bundle_root = Path(getattr(sys, "_MEIPASS", ""))
+    bundled_browsers = bundle_root / "playwright-browsers"
+    if bundled_browsers.exists():
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(bundled_browsers)
 
 
 def _calculate_total_searches(business_types: List[BusinessType], cities: List[City]) -> int:
@@ -392,56 +405,6 @@ def display_businesses(businesses: List[Business]):
     console.print(table)
 
 
-def list_businesses(db: Database):
-    """List and filter businesses."""
-    print_header()
-
-    console.print("[bold blue]List Businesses[/bold blue]\n")
-
-    # Filter options
-    filter_choice = questionary.select(
-        "Filter by:",
-        choices=[
-            Choice(title="📋 All businesses", value="all"),
-            Choice(title="⭐ By contact status", value="status"),
-            Choice(title="🏷️  By category", value="category"),
-            Choice(title="📍 By location", value="location"),
-            Choice(title="🔍 Search by name", value="search"),
-        ],
-    ).ask()
-
-    kwargs = {"limit": 50}
-
-    if filter_choice == "status":
-        status = questionary.select(
-            "Select status:",
-            choices=[
-                Choice(title="🔘 Not Contacted", value="not_contacted"),
-                Choice(title="📞 Contacted", value="contacted"),
-                Choice(title="✅ Interested", value="interested"),
-                Choice(title="❌ Not Interested", value="not_interested"),
-                Choice(title="📅 Callback", value="callback"),
-            ],
-        ).ask()
-        kwargs["contact_status"] = status
-    elif filter_choice == "category":
-        category = questionary.text("Enter category:").ask()
-        kwargs["category"] = category
-    elif filter_choice == "location":
-        location = questionary.text("Enter location:").ask()
-        kwargs["location"] = location
-    elif filter_choice == "search":
-        query = questionary.text("Search name/address:").ask()
-        kwargs["query"] = query
-
-    businesses = db.search_businesses(**kwargs)
-
-    if businesses:
-        display_businesses(businesses)
-    else:
-        console.print("[yellow]No businesses found[/yellow]")
-
-
 def update_business(db: Database):
     """Update a business contact status."""
     print_header()
@@ -527,15 +490,18 @@ def show_stats(db: Database):
 
 
 def export_data(db: Database):
-    """Export data to JSON."""
+    """Export data to CSV."""
     print_header()
 
     console.print("[bold blue]Export Data[/bold blue]\n")
 
-    filename = questionary.text("Enter filename:", default="businesses.json").ask()
+    filename = questionary.text("Enter filename:", default="businesses.csv").ask()
 
     if not filename:
         return
+
+    if not filename.lower().endswith(".csv"):
+        filename = f"{filename}.csv"
 
     # Optional filter
     use_filter = questionary.confirm("Apply filter?", default=False).ask()
@@ -545,17 +511,25 @@ def export_data(db: Database):
         status = questionary.select(
             "Filter by status:",
             choices=[
-                Choice(title="All", value=None),
+                Choice(title="All", value="all"),
                 Choice(title="Not Contacted", value="not_contacted"),
+                Choice(title="Contacted", value="contacted"),
                 Choice(title="Interested", value="interested"),
+                Choice(title="Not Interested", value="not_interested"),
+                Choice(title="Callback", value="callback"),
             ],
         ).ask()
 
-        if status:
+        if status and status != "all":
             filters = {"contact_status": status}
 
-    count = db.export_to_json(filename, filters)
-    console.print(f"[green]✓ Exported {count} businesses to {filename}[/green]")
+    try:
+        count = db.export_to_csv(filename, filters)
+        console.print(f"[green]✓ Exported {count} businesses to {filename}[/green]")
+    except PermissionError:
+        console.print(f"[red]Error: Permission denied writing to {filename}[/red]")
+    except OSError as e:
+        console.print(f"[red]Error exporting data: {e}[/red]")
 
 
 def delete_business_menu(db: Database):
@@ -645,7 +619,7 @@ def main_menu(db: Database):
                 Choice(title="🔍 Interactive Search (Multi-select)", value="interactive"),
                 Choice(title="⚡ Quick Search", value="quick"),
                 Separator(),
-                Choice(title="📋 List Businesses", value="list"),
+                Choice(title="🖥️  Browse Businesses", value="browse"),
                 Choice(title="🗑️  Delete Business", value="delete"),
                 Choice(title="✏️  Update Business", value="update"),
                 Choice(title="📊 Statistics", value="stats"),
@@ -660,8 +634,10 @@ def main_menu(db: Database):
             interactive_search(db)
         elif choice == "quick":
             quick_search(db)
-        elif choice == "list":
-            list_businesses(db)
+        elif choice == "browse":
+            from .tui import run_tui
+
+            run_tui(db)
         elif choice == "delete":
             delete_business_menu(db)
         elif choice == "update":
@@ -686,7 +662,7 @@ def main_menu(db: Database):
 )
 @click.option(
     "--command",
-    type=click.Choice(["interactive", "quick", "list", "delete", "update", "stats", "export"]),
+    type=click.Choice(["interactive", "quick", "browse", "delete", "update", "stats", "export"]),
     help="Run a specific command directly",
 )
 def main(db_path: str, command: Optional[str]):
@@ -698,6 +674,7 @@ def main(db_path: str, command: Optional[str]):
 
     Run without arguments for the interactive menu.
     """
+    _configure_frozen_playwright_path()
     db = Database(db_path)
 
     if command:
@@ -705,8 +682,10 @@ def main(db_path: str, command: Optional[str]):
             interactive_search(db)
         elif command == "quick":
             quick_search(db)
-        elif command == "list":
-            list_businesses(db)
+        elif command == "browse":
+            from .tui import run_tui
+
+            run_tui(db)
         elif command == "delete":
             delete_business_menu(db)
         elif command == "update":

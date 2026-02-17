@@ -2,6 +2,7 @@
 Tests for database module.
 """
 import os
+import csv
 import json
 import pytest
 from datetime import datetime
@@ -27,6 +28,26 @@ class TestDatabaseInitialization:
         stats = database.get_statistics()
         assert "total_businesses" in stats
         assert "total_searches" in stats
+
+    @pytest.mark.unit
+    def test_default_database_path_uses_config_directory(self, monkeypatch, tmp_path):
+        """Default DB path should resolve under ~/.gmaps-scrape-config."""
+        monkeypatch.setattr("gmaps_scraper.database.Path.home", lambda: tmp_path)
+
+        db = Database()
+
+        expected_path = tmp_path / ".gmaps-scrape-config" / "gmaps_businesses.db"
+        assert db.db_path == expected_path
+        assert expected_path.exists()
+
+    @pytest.mark.unit
+    def test_database_creates_parent_directories_for_custom_path(self, tmp_path):
+        """Database should create missing parent directories for explicit db_path."""
+        db_path = tmp_path / "nested" / "db" / "custom.db"
+
+        Database(str(db_path))
+
+        assert db_path.exists()
 
 
 class TestBusinessCRUD:
@@ -273,32 +294,35 @@ class TestSearchHistory:
 
 class TestExportImport:
     """Tests for export/import functionality."""
-    
+
     @pytest.mark.unit
-    def test_export_to_json(self, database, sample_businesses, tmp_path):
-        """Test exporting to JSON."""
+    def test_export_to_csv(self, database, sample_businesses, tmp_path):
+        """Test exporting to CSV with all Business fields."""
         database.save_businesses(sample_businesses)
-        
-        output_file = tmp_path / "export.json"
-        count = database.export_to_json(str(output_file))
-        
+
+        output_file = tmp_path / "export.csv"
+        count = database.export_to_csv(str(output_file))
+
         assert count == len(sample_businesses)
         assert output_file.exists()
-        
-        # Verify JSON content
-        with open(output_file) as f:
-            data = json.load(f)
-            assert data["total"] == len(sample_businesses)
-            assert len(data["businesses"]) == len(sample_businesses)
-    
+
+        # Verify CSV header includes all Business model fields
+        with open(output_file, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+
+        assert reader.fieldnames is not None
+        assert set(reader.fieldnames) == set(Business.model_fields.keys())
+        assert len(rows) == len(sample_businesses)
+
     @pytest.mark.unit
-    def test_export_with_filter(self, database, sample_businesses, tmp_path):
-        """Test exporting with filter."""
+    def test_export_to_csv_with_filter(self, database, sample_businesses, tmp_path):
+        """Test exporting to CSV with contact status filter."""
         database.save_businesses(sample_businesses)
-        
-        output_file = tmp_path / "filtered.json"
-        count = database.export_to_json(str(output_file), {"contact_status": "not_contacted"})
-        
+
+        output_file = tmp_path / "filtered.csv"
+        count = database.export_to_csv(str(output_file), {"contact_status": "not_contacted"})
+
         assert count == 1
     
     @pytest.mark.unit

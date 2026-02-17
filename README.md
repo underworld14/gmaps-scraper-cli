@@ -10,7 +10,7 @@ Interactive CLI tool for scraping business listings from Google Maps. Built for 
 - ✅ **Multi-Select** - Choose multiple business types and cities at once
 - 💾 **SQLite Database** - Store and manage all your leads locally
 - 📊 **Contact Tracking** - Track your marketing progress
-- 📤 **JSON Export** - Export data for further processing
+- 📤 **CSV Export** - Export all business columns for further processing
 - 🔍 **No API Key Needed** - Uses Playwright headless browser
 
 ## 🚀 Quick Start with uv
@@ -24,6 +24,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
 Or on Windows:
+
 ```powershell
 powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
@@ -97,6 +98,7 @@ gmaps
 ```
 
 Filter options:
+
 - By contact status (not_contacted, contacted, interested, etc.)
 - By category
 - By location
@@ -112,6 +114,7 @@ gmaps
 ```
 
 Status options:
+
 - 🔘 Not Contacted
 - 📞 Contacted
 - ✅ Interested
@@ -132,37 +135,74 @@ gmaps
 # Then select "📤 Export Data"
 ```
 
+Exports are written as CSV and include all fields in the `Business` model.
+
+## 💾 Default Data Location
+
+- Default database path: `~/.gmaps-scrape-config/gmaps_businesses.db`
+- Override anytime with: `gmaps --db-path /path/to/custom.db`
+
+This default also applies when running the compiled binary.
+
+## 📦 Build Single Binary (PyInstaller)
+
+Use the provided helper script:
+
+```bash
+bash scripts/build_binary.sh
+```
+
+Output binary:
+
+- `dist/gmaps`
+
+### Playwright browser bundling
+
+By default, the build script bundles Chromium into the binary payload.
+
+If you want a smaller binary and install browser later, disable bundling:
+
+```bash
+BUNDLE_PLAYWRIGHT=0 bash scripts/build_binary.sh
+```
+
+When bundled, runtime auto-detects the packaged browser path in frozen mode.
+
 ## 🏪 Business Type Presets
 
 ### Food & Beverage
-| Icon | Name | Queries |
-|------|------|---------|
-| 🍽️ | Restaurant | restaurant, restoran |
-| ☕ | Cafe | cafe, coffee shop, kopi |
-| 🍜 | Warung | warung, warteg, nasi |
-| 🥐 | Bakery | bakery, roti, kue |
-| 🍔 | Fast Food | fast food, fried chicken |
+
+| Icon | Name       | Queries                  |
+| ---- | ---------- | ------------------------ |
+| 🍽️   | Restaurant | restaurant, restoran     |
+| ☕   | Cafe       | cafe, coffee shop, kopi  |
+| 🍜   | Warung     | warung, warteg, nasi     |
+| 🥐   | Bakery     | bakery, roti, kue        |
+| 🍔   | Fast Food  | fast food, fried chicken |
 
 ### Retail
-| Icon | Name | Queries |
-|------|------|---------|
-| 🛍️ | Retail Store | toko, retail store |
-| 🏪 | Minimarket | minimarket, alfamart |
-| 🛒 | Supermarket | supermarket, grocery |
-| 👕 | Clothing | clothing, butik, fashion |
-| 📱 | Electronics | electronics, gadget |
-| 📚 | Bookstore | bookstore, stationery |
+
+| Icon | Name         | Queries                  |
+| ---- | ------------ | ------------------------ |
+| 🛍️   | Retail Store | toko, retail store       |
+| 🏪   | Minimarket   | minimarket, alfamart     |
+| 🛒   | Supermarket  | supermarket, grocery     |
+| 👕   | Clothing     | clothing, butik, fashion |
+| 📱   | Electronics  | electronics, gadget      |
+| 📚   | Bookstore    | bookstore, stationery    |
 
 ### Services
-| Icon | Name | Queries |
-|------|------|---------|
-| 🧺 | Laundry | laundry, dry clean |
-| 💇 | Salon | salon, barbershop |
-| 🔧 | Repair | repair, bengkel |
-| 🖨️ | Printing | printing, fotocopy |
-| 🪡 | Tailor | tailor, penjahit |
+
+| Icon | Name     | Queries            |
+| ---- | -------- | ------------------ |
+| 🧺   | Laundry  | laundry, dry clean |
+| 💇   | Salon    | salon, barbershop  |
+| 🔧   | Repair   | repair, bengkel    |
+| 🖨️   | Printing | printing, fotocopy |
+| 🪡   | Tailor   | tailor, penjahit   |
 
 ### And more...
+
 - 🏨 Hospitality: Hotel, Homestay
 - 💊 Health: Pharmacy, Clinic, Spa
 - ⛽ Automotive: Gas Station, Car Wash, Workshop
@@ -173,21 +213,27 @@ gmaps
 ## 🌏 City Presets
 
 ### DI Yogyakarta
+
 - Yogyakarta, Sleman, Bantul
 
 ### Central Java
+
 - Semarang, Solo, Magelang
 
 ### DKI Jakarta
+
 - Jakarta (all areas)
 
 ### West Java
+
 - Bandung, Bogor, Bekasi, Depok, Cimahi, Tangerang
 
 ### East Java
+
 - Surabaya, Malang, Sidoarjo, Gresik
 
 ### And more...
+
 - Bali, Medan, Palembang, Padang, Pekanbaru, Batam
 - Makassar, Manado, Pontianak, Banjarmasin, Balikpapan
 
@@ -195,18 +241,18 @@ gmaps
 
 ### Businesses Table
 
-| Field | Description |
-|-------|-------------|
-| id | Primary key |
-| name | Business name |
-| address | Full address |
-| phone | Phone number |
-| website | Website URL |
-| rating | Google rating (1-5) |
-| review_count | Number of reviews |
-| category | Business category |
+| Field          | Description                                                    |
+| -------------- | -------------------------------------------------------------- |
+| id             | Primary key                                                    |
+| name           | Business name                                                  |
+| address        | Full address                                                   |
+| phone          | Phone number                                                   |
+| website        | Website URL                                                    |
+| rating         | Google rating (1-5)                                            |
+| review_count   | Number of reviews                                              |
+| category       | Business category                                              |
 | contact_status | not_contacted, contacted, interested, not_interested, callback |
-| notes | Marketing notes |
+| notes          | Marketing notes                                                |
 
 ## 🎯 Mitrachat Marketing Workflow
 
@@ -296,6 +342,7 @@ tests/
 ### Test Coverage
 
 The test suite covers:
+
 - **Models**: Business, SearchConfig, SearchResult validation and serialization
 - **Database**: CRUD operations, search filters, statistics, export/import
 - **Presets**: Business types (31 presets), cities (30 presets), categorization

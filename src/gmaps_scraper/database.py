@@ -3,6 +3,7 @@ Database module for storing and querying business data.
 """
 
 import sqlite3
+import csv
 import json
 from datetime import datetime
 from pathlib import Path
@@ -15,8 +16,20 @@ from .models import Business, SearchConfig, SearchResult
 class Database:
     """SQLite database handler for business data."""
 
-    def __init__(self, db_path: str = "gmaps_businesses.db"):
-        self.db_path = Path(db_path)
+    @staticmethod
+    def default_config_dir() -> Path:
+        """Return default app config directory path."""
+        return Path.home() / ".gmaps-scrape-config"
+
+    @classmethod
+    def default_db_path(cls) -> Path:
+        """Return default SQLite database path."""
+        return cls.default_config_dir() / "gmaps_businesses.db"
+
+    def __init__(self, db_path: Optional[str] = None):
+        resolved_db_path = Path(db_path).expanduser() if db_path else self.default_db_path()
+        self.db_path = resolved_db_path
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
     @contextmanager
@@ -287,6 +300,19 @@ class Database:
             rows = cursor.fetchall()
             return [self._row_to_business(row) for row in rows]
 
+    def get_all_businesses(self) -> List[Business]:
+        """Get all businesses from database without limit."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT * FROM businesses
+                ORDER BY rating DESC, review_count DESC
+            """
+            )
+            rows = cursor.fetchall()
+            return [self._row_to_business(row) for row in rows]
+
     def update_contact_status(
         self, business_id: int, status: str, notes: Optional[str] = None
     ) -> bool:
@@ -382,6 +408,29 @@ class Database:
 
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False, default=str)
+
+        return len(businesses)
+
+    def export_to_csv(self, output_path: str, filters: Optional[Dict[str, Any]] = None) -> int:
+        """Export businesses to CSV file with all Business fields."""
+        search_filters = filters or {}
+        businesses = self.search_businesses(**search_filters, limit=1000000)
+
+        field_names = list(Business.model_fields.keys())
+
+        with open(output_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=field_names)
+            writer.writeheader()
+
+            for business in businesses:
+                row = {}
+                for field_name in field_names:
+                    value = getattr(business, field_name)
+                    if isinstance(value, datetime):
+                        row[field_name] = value.isoformat()
+                    else:
+                        row[field_name] = value
+                writer.writerow(row)
 
         return len(businesses)
 

@@ -113,8 +113,8 @@ class TestExportFunctionality:
         database.save_businesses(sample_businesses)
 
         # Export
-        output_file = tmp_path / "test_export.json"
-        count = database.export_to_json(str(output_file))
+        output_file = tmp_path / "test_export.csv"
+        count = database.export_to_csv(str(output_file))
 
         assert count == len(sample_businesses)
         assert output_file.exists()
@@ -200,7 +200,9 @@ class TestSearchPlanning:
                 description="",
             )
         ]
-        cities = [City(key="yogya", name="Yogyakarta", region="DIY", queries=["Yogyakarta", "Jogja"])]
+        cities = [
+            City(key="yogya", name="Yogyakarta", region="DIY", queries=["Yogyakarta", "Jogja"])
+        ]
         options = {"max_results": 20, "min_rating": 4.0, "headless": True}
 
         configs = _build_search_configs(business_types, cities, options)
@@ -249,7 +251,16 @@ class TestMenuOptions:
     @pytest.mark.unit
     def test_menu_options_available(self):
         """Test that all menu options are defined."""
-        expected_options = ["interactive", "quick", "list", "stats", "export", "exit"]
+        expected_options = [
+            "interactive",
+            "quick",
+            "browse",
+            "delete",
+            "update",
+            "stats",
+            "export",
+            "exit",
+        ]
 
         # These options should be in the main menu
         # We verify by checking the command choices

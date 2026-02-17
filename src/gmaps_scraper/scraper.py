@@ -654,7 +654,7 @@ class BulkScraper:
             return self.results
 
         results_by_index: Dict[int, SearchResult] = {}
-        worker_count = self.max_workers or min(4, len(self.configs))
+        worker_count = self.max_workers or min(6, len(self.configs))
         with ThreadPoolExecutor(max_workers=worker_count) as executor:
             futures = [
                 executor.submit(self._run_single_search, index, config)
